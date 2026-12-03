@@ -2274,7 +2274,10 @@ function renderMitglieder(){const el=$("#mgBody");if(!el||!S.canEdit)return;
     <td>${m.id===S.uid?esc(ROLLEN[m.rolle]):`<select data-mgsel="${esc(m.id)}" aria-label="Rolle von ${esc(m.name)}">${["mitglied","stab","gesperrt"].map(r=>`<option value="${r}"${m.rolle===r?" selected":""}>${ROLLEN[r]}</option>`).join("")}</select>`}</td>
     <td>${m.id===S.uid?"":`<button class="btn small danger" type="button" data-mgdel="${esc(m.id)}">Entfernen</button>`}</td></tr>`).join("")}</tbody></table></div>
   <div class="muted" style="font-size:.85rem"><b>Mitglied:</b> Termine, Aufgaben, Mängel, eigenes Profil. <b>Stab / Fachwart:</b> zusätzlich Fahrzeuge, Geräte, Kurse, Tipps, Links bearbeiten, alle Profile und den SYBOS-Bericht sehen. <b>Gesperrt:</b> kein Zugriff. „Entfernen“ löscht den Eintrag; meldet sich die Person wieder an, muss sie neu freigeschaltet werden.</div>
-  <div class="ab-card"><div class="label">Daten aus der alten App übernehmen</div><p style="margin:0">Importdatei (<code>wachbuch_import.json</code>) auswählen. Bestehende Einträge mit gleicher Kennung werden überschrieben.</p>
+  <div class="ab-card"><div class="label">Sicherung</div><p style="margin:0">Lädt alle Daten der App als Datei herunter (Termine, Aufgaben, Mängel, Fahrzeuge, Geräte, Links, Kurse, Tipps, Profile, Ausbildung, Mitgliederliste). Die Datei enthält persönliche Daten – bitte sicher aufbewahren und nicht weitergeben. Empfehlung: einmal im Monat.</p>
+  <div class="muted">${S.bk&&S.bk.am?`Letzte Sicherung: ${dmy(new Date(S.bk.am))}${S.bk.von?" von "+esc(S.bk.von):""}`:"Noch keine Sicherung erstellt."}${S.bk&&S.bk.am&&(Date.now()-new Date(S.bk.am))>35*864e5?' <b style="color:var(--warn)">– wieder fällig</b>':""}</div>
+  <div class="actions" style="margin-left:0"><button class="btn small primary" type="button" id="bkBtn">Sicherung herunterladen</button></div><div id="bkMsg" class="muted">${esc(S.bkMsg||"")}</div></div>
+  <div class="ab-card"><div class="label">Daten einspielen</div><p style="margin:0">Importdatei aus der alten App (<code>wachbuch_import.json</code>) oder eine Sicherung (<code>wachbuch_sicherung_….json</code>) auswählen. Bestehende Einträge mit gleicher Kennung werden überschrieben, andere bleiben erhalten.</p>
   <input type="file" id="impFile" accept="application/json,.json"><div id="impMsg" class="muted">${esc(S.impMsg||"")}</div></div>`;
   el.innerHTML=h;
   const c=$("#cMg");if(c)c.textContent=neu.length?" "+neu.length:"";}
@@ -2293,6 +2296,22 @@ async function importData(file){const msg=$("#impMsg");const say=t=>{S.impMsg=t;
   try{for(let i=0;i<ops.length;i+=400){const b=fbDb.batch();ops.slice(i,i+400).forEach(([p,data])=>b.set(fbDb.doc(p),data));await b.commit();done+=Math.min(400,ops.length-i);say(`${done} von ${ops.length} übernommen …`);}
     say(`Fertig: ${done} Einträge übernommen.`);toast("Daten übernommen");}
   catch(err){console.error(err);say(`Abgebrochen nach ${done} Einträgen (${err.code||"Fehler"}). Bitte erneut versuchen.`);}}
+/* Sicherung (Stab) */
+const BK_COLS=["termine","aufgaben","maengel","fahrzeuge","inventar","links","kurse","funktionen","knoten","defis","tipps","config","sybos","profil","ausbildung"];
+const BK_EXTRA=["mitglieder","mitgliedMail","einwilligung"];
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("#bkBtn");if(!b||!S.canEdit)return;
+  const say=t=>{S.bkMsg=t;const m=$("#bkMsg");if(m)m.textContent=t;};b.disabled=true;say("Sicherung wird erstellt …");
+  try{const read=async c=>{const sn=await fbDb.collection(c).get();const o={};sn.docs.forEach(d=>o[d.id]=d.data());return o;};
+    const out={format:"wachbuch-import-1",typ:"sicherung",erstellt:new Date().toISOString(),collections:{},extra:{}};let n=0;
+    for(const c of BK_COLS){out.collections[c]=await read(c);}
+    delete out.collections.config.setup;Object.values(out.collections).forEach(o=>n+=Object.keys(o).length);
+    for(const c of BK_EXTRA){out.extra[c]=await read(c);}
+    const d=new Date(),tag=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    await S.dls.save({filename:`wachbuch_sicherung_${tag}.json`,data:new Blob([JSON.stringify(out,null,1)],{type:"application/json"})});
+    try{await fbDb.doc("config/sicherung").set({am:d.toISOString(),von:(S.me&&S.me.name)||""});}catch(_){}
+    say(`Fertig: ${n} Einträge gesichert. Die Datei liegt in den Downloads.`);}
+  catch(err){console.error(err);say("Sicherung fehlgeschlagen ("+(err.code||"Fehler")+"). Bitte Internetverbindung prüfen und erneut versuchen.");}
+  finally{b.disabled=false;}});
 /* App starten, sobald freigeschaltet */
 function startApp(u,m){started=true;const db=fbDb;
   S.rolle=m.rolle;S.me=m;S.uid=u.uid;S.canEdit=m.rolle==="stab";S.canWrite=true;S.canWriteChecked=true;S.db=db;S.loaded.f=true;S.fotos=[];
@@ -2300,6 +2319,7 @@ function startApp(u,m){started=true;const db=fbDb;
   if(S.canEdit){$("#tabSybos").hidden=false;$("#tabMg").hidden=false;$("#unitName").classList.add("editable");$("#unitName").title="Ort ändern";}
   db.collection("mitglieder").onSnapshot(sn=>{S.memList=sn.docs.map(d=>({id:d.id,...d.data()}));S.mem={};S.memList.forEach(x=>S.mem[x.id]=x);
     S.names={};S.memList.forEach(x=>S.names[x.id]=x.name||"");renderAll(false);renderMitglieder();},err=>console.warn(err));
+  if(S.canEdit)db.doc("config/sicherung").onSnapshot(sn=>{S.bk=sn.exists?sn.data():null;renderMitglieder();},()=>{});
   if(S.canEdit)db.collection("mitgliedMail").onSnapshot(sn=>{S.mail={};sn.docs.forEach(d=>S.mail[d.id]=d.data());renderMitglieder();},()=>{});
   const timers={};
   const sub=(key,q,map)=>{timers[key]=setTimeout(()=>{if(!S.loaded[key]){S.loaded[key]=true;renderAll(false);toast("Daten laden dauert länger als üblich.");}},10000);
