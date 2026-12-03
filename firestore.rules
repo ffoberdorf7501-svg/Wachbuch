@@ -1,0 +1,63 @@
+rules_version = '2';
+// Zugriffsregeln der FF-Oberdorf-App.
+// In der Firebase-Konsole unter Firestore Database -> Regeln einfügen und "Veröffentlichen".
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function memPath() { return /databases/$(database)/documents/mitglieder/$(request.auth.uid); }
+    function rolle() { return get(memPath()).data.rolle; }
+    function isMember() { return signedIn() && exists(memPath()) && rolle() in ['mitglied', 'stab']; }
+    function isStab() { return signedIn() && exists(memPath()) && rolle() == 'stab'; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function setupDone() { return exists(/databases/$(database)/documents/config/setup); }
+
+    // Mitgliederliste: Name und Rolle. Jeder Freigeschaltete sieht die Namen.
+    match /mitglieder/{uid} {
+      allow read: if isMember() || isSelf(uid);
+      // Neu registrieren: nur sich selbst, immer als "neu" - ausser ganz am Anfang (erster Stab).
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['name', 'rolle', 'seit'])
+        && (request.resource.data.rolle == 'neu' || (request.resource.data.rolle == 'stab' && !setupDone()));
+      // Stab vergibt Rollen (nicht die eigene). Jeder darf den eigenen Namen ändern.
+      allow update: if (isStab() && request.auth.uid != uid)
+        || (isSelf(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+      allow delete: if isStab() && request.auth.uid != uid;
+    }
+    // E-Mail-Adressen: nur die Person selbst und der Stab.
+    match /mitgliedMail/{uid} {
+      allow read: if isSelf(uid) || isStab();
+      allow create, update: if isSelf(uid);
+      allow delete: if isSelf(uid) || isStab();
+    }
+    // Einmalige Einrichtung (erster Stab).
+    match /config/setup {
+      allow read: if signedIn();
+      allow create: if signedIn() && !setupDone()
+        && getAfter(memPath()).data.rolle == 'stab';
+    }
+    // Stammdaten: alle lesen, nur der Stab schreibt.
+    match /config/{d}      { allow read: if isMember(); allow write: if isStab(); }
+    match /fahrzeuge/{d}   { allow read: if isMember(); allow write: if isStab(); }
+    match /inventar/{d}    { allow read: if isMember(); allow write: if isStab(); }
+    match /links/{d}       { allow read: if isMember(); allow write: if isStab(); }
+    match /kurse/{d}       { allow read: if isMember(); allow write: if isStab(); }
+    match /funktionen/{d}  { allow read: if isMember(); allow write: if isStab(); }
+    match /knoten/{d}      { allow read: if isMember(); allow write: if isStab(); }
+    match /defis/{d}       { allow read: if isMember(); allow write: if isStab(); }
+    match /tipps/{d}       { allow read: if isMember(); allow write: if isStab(); }
+    // Gemeinsame Arbeit: alle Freigeschalteten lesen und schreiben.
+    match /termine/{d}     { allow read, write: if isMember(); }
+    match /aufgaben/{d}    { allow read, write: if isMember(); }
+    match /maengel/{d}     { allow read, write: if isMember(); }
+    // Nur Stab.
+    match /sybos/{d}       { allow read, write: if isStab(); }
+    // Persönliche Daten: nur die Person selbst und der Stab.
+    match /profil/{uid}     { allow read, write: if (isSelf(uid) && isMember()) || isStab(); }
+    match /ausbildung/{uid} { allow read, write: if (isSelf(uid) && isMember()) || isStab(); }
+    // Einwilligung: nur die Person selbst setzt oder widerruft; der Stab liest.
+    match /einwilligung/{uid} {
+      allow read: if isSelf(uid) || isStab();
+      allow write: if isSelf(uid) && isMember();
+    }
+  }
+}
