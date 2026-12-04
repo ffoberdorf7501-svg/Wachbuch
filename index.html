@@ -1514,10 +1514,10 @@ function renderAusbildung(){const me=$("#ausbMein"),bd=$("#ausbBedarf"),kt=$("#a
     const need=needOf(rec),miss=need.filter(k=>!k.done);
     h+=`<div class="ab-card result"><div class="label">3 · Deine Übersicht</div>`;
     if(!need.length)h+=`<p class="muted" style="margin:0">Wähle oben eine Funktion oder einen Kurs, dann siehst du hier, was dir noch fehlt.</p>`;
-    else{h+=miss.length?`<div class="abmiss"><b>Dir fehlen noch ${miss.length} Kurs${miss.length>1?"e":""}:</b><ol>${miss.map(k=>`<li><span class="mono kcode">${esc(k.code||"")}</span> ${esc(k.name)}${k.beschreibung?` <span class="muted">· ${esc(k.beschreibung)}</span>`:""}</li>`).join("")}</ol></div>`:`<div class="abok">✓ Du hast alle Kurse für deine Ziele. Melde dich beim Kommando für die Funktion.</div>`;
+    else{h+=miss.length?`<div class="abmiss"><b>Dir fehlen noch ${miss.length} Kurs${miss.length>1?"e":""}:</b><ol>${miss.map(k=>`<li><span class="mono kcode">${esc(k.code||"")}</span> ${esc(k.name)}${k.beschreibung?` <span class="muted">· ${esc(k.beschreibung)}</span>`:""}${lgNext(k.id)}</li>`).join("")}</ol></div>`:`<div class="abok">✓ Du hast alle Kurse für deine Ziele. Melde dich beim Kommando für die Funktion.</div>`;
       (rec.ziele||[]).forEach(fid=>{const f=S.funktionen.find(x=>x.id===fid);if(!f)return;const req=(f.kurse||[]).filter(id=>S.kurse.some(k=>k.id===id));const d=req.filter(id=>isDone(rec,id)).length;const pct=req.length?Math.round(d/req.length*100):100;
         h+=`<div class="abfn"><div class="abfn-h"><b>${esc(f.name)}</b><span class="mono">${d} / ${req.length}</span></div><div class="prog"><span style="width:${pct}%"></span></div><div class="chips">${req.map(id=>{const ok=isDone(rec,id);return `<span class="kchip ${ok?"ok":"miss"}">${ok?"✓":"○"} ${esc(kName(id))}</span>`;}).join("")}</div></div>`;});}
-    h+=`</div>`;
+    h+=`</div>`+lgCard(miss);
     if(!canSelf)h+=`<p class="muted">Zum Speichern deiner Auswahl musst du angemeldet und freigeschaltet sein.</p>`;
   }
   me.innerHTML=h;
@@ -2331,6 +2331,25 @@ async function importPersonen(list,say){const byName={};S.memList.filter(m=>m.ro
     catch(err){console.error(err);fehlt.push(p.name+" (Fehler "+(err.code||"")+")");}}
   say(`Fertig: ${ok.length} Person${ok.length===1?"":"en"} ergänzt${ok.length?" ("+ok.join(", ")+")":""}.`+(fehlt.length?` Nicht zugeordnet: ${fehlt.join(", ")} – bitte prüfen, ob sie mit genau diesem Namen registriert und freigeschaltet sind, und die Datei danach erneut einspielen.`:""));
   if(ok.length)toast("Daten ergänzt");}
+/* Lehrgangsprogramm der LFS (config/lehrgaenge) */
+S.lg=null;S.lgAlle=false;
+const lgD=v=>{const d=new Date(v);return isNaN(d)?null:d;};
+const lgSpan=x=>{const a=lgD(x.von),b=lgD(x.bis);if(!a)return "";const sd=a.toDateString()===(b&&b.toDateString());
+  if(x.typ==="e")return `${dmy(a).slice(0,6)}–${b?dmy(b):""} (online)`;
+  return sd?`${dmy(a)}`:`${dmy(a).slice(0,6)}–${b?dmy(b):""}`;};
+const lgUp=()=>{if(!S.lg||!Array.isArray(S.lg.liste))return [];const now=Date.now();return S.lg.liste.filter(x=>{const b=lgD(x.bis);return b&&b.getTime()>=now;}).sort((a,b)=>String(a.von).localeCompare(String(b.von)));};
+const lgAnm=x=>{const a=lgD(x.anm);if(!a)return "";return a.getTime()>Date.now()?`Anmeldung ab ${dmy(a)}${x.typ==="e"?"":", 18:00"}`:"Anmeldung läuft";};
+function lgNext(kid){const ls=lgUp().filter(x=>(x.k||[]).includes(kid));if(!ls.length)return "";
+  const own=ls.filter(x=>!x.bezirk||x.bezirk==="OW");const x=(own[0]||ls[0]);
+  return `<br><span class="muted" style="font-size:.85rem">📅 Nächster Termin: ${esc(lgSpan(x))} · ${esc(x.ort||"")} · ${esc(lgAnm(x))}${ls.length>1?` · insgesamt ${ls.length} Termine`:""}</span>`;}
+function lgCard(miss){const up=lgUp();if(!up.length)return "";const mine=new Set((miss||[]).map(k=>k.id));
+  const rel=x=>(x.k||[]).some(id=>mine.has(id));const list=S.lgAlle?up:up.filter(x=>x.typ!=="e"||rel(x));
+  const row=x=>{const r=rel(x);return `<tr${r?' style="background:color-mix(in srgb,var(--warn) 12%,transparent)"':""}><td style="white-space:normal"><span class="mono muted" style="font-size:.85rem">${esc(lgSpan(x))}</span><br><b>${esc(x.titel)}</b>${r?' <span class="kchip miss">für dich</span>':""}${x.bezirk==="OW"?' <span class="kchip ok">Bezirk OW</span>':""}<br><span class="muted">${esc(x.ort||"")} · ${esc(lgAnm(x))}</span></td></tr>`;};
+  return `<details class="ab-card"${mine.size&&up.some(rel)?" open":""}><summary class="label" style="cursor:pointer">Lehrgangsprogramm ${esc(S.lg.semester||"")} <span class="mono muted">${up.length} Termine</span></summary>
+  <p class="muted" style="margin:6px 0">Gelb markiert: Kurse, die dir für deine Ziele noch fehlen. Anmeldung über das Kommando bzw. syBOS. [p]-Lehrgänge: Anmeldung jeweils zwei Monate vor Beginn um 18:00.${S.lg.stand?` Stand: ${esc(S.lg.stand)}.`:""}</p>
+  <div class="actions" style="margin-left:0"><button type="button" class="btn small${S.lgAlle?"":" primary"}" data-lgalle="0">Präsenz + für dich</button><button type="button" class="btn small${S.lgAlle?" primary":""}" data-lgalle="1">Alle inkl. Online</button></div>
+  <div class="tbl-wrap"><table class="tbl"><tbody>${list.map(row).join("")||'<tr><td class="muted">Keine Termine.</td></tr>'}</tbody></table></div></details>`;}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-lgalle]");if(!b)return;S.lgAlle=b.dataset.lgalle==="1";renderAusbildung();});
 /* Sicherung (Stab) */
 const BK_COLS=["termine","aufgaben","maengel","fahrzeuge","inventar","links","kurse","funktionen","knoten","defis","tipps","config","sybos","profil","ausbildung"];
 const BK_EXTRA=["mitglieder","mitgliedMail","einwilligung"];
@@ -2410,6 +2429,7 @@ function startApp(u,m){started=true;const db=fbDb;
   sub("tp",db.collection("tipps"),l=>S.tipps=l);
   db.doc("einwilligung/"+S.uid).onSnapshot(sn=>{if(sn.metadata&&sn.metadata.hasPendingWrites)return;S.consent=sn.exists?sn.data():null;checkConsent();},err=>{console.warn(err);});
   if(S.canEdit)db.collection("einwilligung").onSnapshot(sn=>{S.allConsent=sn.docs.map(d=>({id:d.id,...d.data()}));renderMannschaft();},()=>{});
+  db.doc("config/lehrgaenge").onSnapshot(sn=>{S.lg=sn.exists?sn.data():null;renderAusbildung();},()=>{});
   db.doc("config/impressum").onSnapshot(sn=>{S.imp=sn.exists?sn.data():{};renderImpressum();},()=>{});
   {const ti=setTimeout(()=>{S.loaded.inv=true;renderGeraete();},10000);db.doc("inventar/geraete").onSnapshot(sn=>{clearTimeout(ti);S.inv=sn.exists?sn.data():null;S.loaded.inv=true;renderGeraete();},err=>{clearTimeout(ti);console.warn(err);S.loaded.inv=true;});}
   sub("fn",db.collection("funktionen"),l=>S.funktionen=l);
