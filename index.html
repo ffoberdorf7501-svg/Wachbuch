@@ -2306,6 +2306,7 @@ document.addEventListener("change",async e=>{const s=e.target.closest&&e.target.
   if(e.target.id==="impFile"&&e.target.files[0])importData(e.target.files[0]);});
 async function importData(file){const msg=$("#impMsg");const say=t=>{S.impMsg=t;const m=$("#impMsg");if(m)m.textContent=t;};
   let d;try{d=JSON.parse(await file.text());}catch(_){say("Die Datei ist keine gültige Importdatei.");return;}
+  if(d&&d.format==="wachbuch-personen-1"&&Array.isArray(d.personen)){await importPersonen(d.personen,say);return;}
   if(!d||d.format!=="wachbuch-import-1"||!d.collections){say("Die Datei ist keine gültige Importdatei.");return;}
   const ops=[];Object.entries(d.collections).forEach(([c,docs])=>Object.entries(docs).forEach(([id,data])=>ops.push([c+"/"+id,data])));
   if(d.eigene){if(d.eigene.profil)ops.push(["profil/"+S.uid,d.eigene.profil]);if(d.eigene.ausbildung)ops.push(["ausbildung/"+S.uid,d.eigene.ausbildung]);}
@@ -2313,6 +2314,23 @@ async function importData(file){const msg=$("#impMsg");const say=t=>{S.impMsg=t;
   try{for(let i=0;i<ops.length;i+=400){const b=fbDb.batch();ops.slice(i,i+400).forEach(([p,data])=>b.set(fbDb.doc(p),data));await b.commit();done+=Math.min(400,ops.length-i);say(`${done} von ${ops.length} übernommen …`);}
     say(`Fertig: ${done} Einträge übernommen.`);toast("Daten übernommen");}
   catch(err){console.error(err);say(`Abgebrochen nach ${done} Einträgen (${err.code||"Fehler"}). Bitte erneut versuchen.`);}}
+/* Personenbezogene Ergänzungen (Leistungsabzeichen, Kurse) – Zuordnung über den Namen */
+const normName=n=>String(n||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g," ").split(/\s+/).filter(Boolean).sort().join(" ");
+const LA_RANG={"":0,"Bronze":1,"Silber":2,"Gold":3};
+async function importPersonen(list,say){const byName={};S.memList.filter(m=>m.rolle==="mitglied"||m.rolle==="stab").forEach(m=>{byName[normName(m.name)]=m.id;});
+  const ok=[],fehlt=[];
+  for(const p of list){const uid=byName[normName(p.name)];if(!uid){fehlt.push(p.name);continue;}
+    try{if(p.la&&p.la.length){const ref=fbDb.doc("profil/"+uid);const sn=await ref.get();const cur=sn.exists?sn.data():{};
+        const la={};(cur.la||[]).forEach(x=>{if(x&&x.name)la[x.name]=x;});
+        p.la.forEach(x=>{const o=la[x.name];if(!o||(LA_RANG[x.stufe]||0)>(LA_RANG[o.stufe]||0)||((LA_RANG[x.stufe]||0)===(LA_RANG[o.stufe]||0)&&!o.jahr))la[x.name]={name:x.name,stufe:x.stufe||"",jahr:String(x.jahr||"")};});
+        await ref.set({...cur,la:Object.values(la),updatedAt:new Date().toISOString()});}
+      if(p.kurse&&p.kurse.length){const ref=fbDb.doc("ausbildung/"+uid);const sn=await ref.get();const cur=sn.exists?sn.data():{};
+        const erl=[...new Set([...(cur.erledigt||[]),...p.kurse])];
+        await ref.set({...cur,erledigt:erl,wunsch:(cur.wunsch||[]).filter(k=>!erl.includes(k)),ziele:cur.ziele||[],updatedAt:new Date().toISOString()});}
+      ok.push(p.name);}
+    catch(err){console.error(err);fehlt.push(p.name+" (Fehler "+(err.code||"")+")");}}
+  say(`Fertig: ${ok.length} Person${ok.length===1?"":"en"} ergänzt${ok.length?" ("+ok.join(", ")+")":""}.`+(fehlt.length?` Nicht zugeordnet: ${fehlt.join(", ")} – bitte prüfen, ob sie mit genau diesem Namen registriert und freigeschaltet sind, und die Datei danach erneut einspielen.`:""));
+  if(ok.length)toast("Daten ergänzt");}
 /* Sicherung (Stab) */
 const BK_COLS=["termine","aufgaben","maengel","fahrzeuge","inventar","links","kurse","funktionen","knoten","defis","tipps","config","sybos","profil","ausbildung"];
 const BK_EXTRA=["mitglieder","mitgliedMail","einwilligung"];
