@@ -343,6 +343,14 @@ body.gated{overflow:hidden}
 .gate .field input{font-size:1rem}
 .mg-row{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px dashed var(--line)}
 
+#dHome ol{margin:4px 0 0;padding-left:1.3em;display:grid;gap:10px}
+#dHome li{line-height:1.4}
+#dHome .hk{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border:1px solid var(--line,#ccc);border-radius:6px;font-weight:600;white-space:nowrap}
+#dHome .hk svg{width:16px;height:16px}
+#dHome .hint{font-size:.85rem}
+#dHome>.cstack{padding:20px;display:flex;flex-direction:column;gap:12px}
+#dHome h2{font-size:1.25rem}
+
 /* Bewerbe */
 ul.bwl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .bwi{display:flex;gap:8px;align-items:flex-start;color:var(--fg)}
@@ -947,13 +955,22 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem}
     <div id="gWait" class="cstack" hidden>
       <h2 style="margin:0">Fast geschafft</h2>
       <p style="margin:0" id="gWaitTxt"></p>
-      <div class="actions" style="margin-left:0"><button class="btn small" type="button" data-g="out">Abmelden</button></div>
+      <p style="margin:0" class="muted">Tipp für die Wartezeit: Leg die App schon jetzt auf deinen Startbildschirm.</p>
+      <div class="actions" style="margin-left:0"><button class="btn small primary" type="button" data-g="home">So geht's</button><button class="btn small" type="button" data-g="out">Abmelden</button></div>
     </div>
     <p id="gMsg" role="status" class="gate-msg"></p>
     <p class="muted" style="margin:0;font-size:.8rem">Interne App der Freiwilligen Feuerwehr Oberdorf im Burgenland. Daten in Frankfurt (EU) gespeichert.</p>
   </div>
 </div>
 
+<dialog id="dHome">
+  <div class="cstack">
+    <h2 style="margin:0">App auf den Startbildschirm</h2>
+    <p style="margin:0">Damit du die App wie jede andere App mit einem Tipp öffnen kannst, lege sie einmal auf deinen Startbildschirm. Das dauert 10 Sekunden.</p>
+    <div id="homeSteps"></div>
+    <div class="dlg-actions"><button class="btn" type="button" id="homeLater">Später</button><button class="btn primary" type="button" id="homeDone">Erledigt</button></div>
+  </div>
+</dialog>
 <script>
 (function(){
 const $=s=>document.querySelector(s);
@@ -2256,7 +2273,7 @@ function accountCard(){if(!S.me||!fbAuth||!fbAuth.currentUser)return "";const u=
   <div class="at-new"><div class="field"><label for="accName">Name (sichtbar für alle Mitglieder)</label><input id="accName" maxlength="60" value="${esc(S.me.name||"")}"></div>
   <div class="field"><label>E-Mail</label><div style="padding:8px 0">${esc(u.email||"")}</div></div></div>
   <div class="muted">Rolle: ${esc(ROLLEN[S.me.rolle]||S.me.rolle)}</div>
-  <div class="actions" style="margin-left:0"><button class="btn small" type="button" id="accSave">Namen speichern</button><button class="btn small" type="button" id="accPw">Passwort ändern</button><button class="btn small danger" type="button" id="accOut">Abmelden</button></div></div>`;}
+  <div class="actions" style="margin-left:0"><button class="btn small" type="button" id="accSave">Namen speichern</button><button class="btn small" type="button" id="accPw">Passwort ändern</button>${isStandalone()?"":'<button class="btn small" type="button" id="accHome">Auf Startbildschirm legen</button>'}<button class="btn small danger" type="button" id="accOut">Abmelden</button></div></div>`;}
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("#accSave,#accPw,#accOut");if(!b)return;
   if(b.id==="accOut"){await fbAuth.signOut();return;}
   if(b.id==="accPw"){try{await fbAuth.sendPasswordResetEmail(fbAuth.currentUser.email);toast("E-Mail zum Ändern des Passworts wurde verschickt.");}catch(err){toast(authMsg(err));}return;}
@@ -2312,6 +2329,45 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
     say(`Fertig: ${n} Einträge gesichert. Die Datei liegt in den Downloads.`);}
   catch(err){console.error(err);say("Sicherung fehlgeschlagen ("+(err.code||"Fehler")+"). Bitte Internetverbindung prüfen und erneut versuchen.");}
   finally{b.disabled=false;}});
+/* Hinweis: App auf den Startbildschirm */
+const HOME_KEY="ff-home-v1";
+const isStandalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}catch(_){return false;}};
+const UA=navigator.userAgent||"";
+const isIOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isAndroid=/Android/i.test(UA);
+let deferredInstall=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;});
+window.addEventListener("appinstalled",()=>{try{localStorage.setItem(HOME_KEY,JSON.stringify({done:true}));}catch(_){}const d=$("#dHome");if(d&&d.open)d.close();});
+const SHARE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>';
+function homeSteps(){const url=location.origin+location.pathname;
+  if(isIOS){const safari=/Safari/.test(UA)&&!/CriOS|FxiOS|EdgiOS|OPiOS|GSA|Instagram|FBAN|FBAV|WhatsApp/.test(UA);
+    if(!safari)return `<p style="margin:0"><b>Bitte öffne die App in Safari</b> – nur dort klappt es zuverlässig mit dem richtigen Symbol.</p>
+      <ol><li>Link kopieren: <button class="btn small" type="button" id="homeCopy">Link kopieren</button></li><li><b>Safari</b> öffnen, oben in die Adresszeile tippen und den Link einfügen.</li><li>Dann erscheint dieser Hinweis wieder mit den nächsten Schritten.</li></ol>
+      <p class="muted hint" style="margin:0">${esc(url)}</p>`;
+    return `<ol><li>Unten in der Leiste auf <span class="hk">${SHARE_SVG} Teilen</span> tippen (bei manchen iPhones oben rechts, oder zuerst auf <span class="hk">•••</span>).</li>
+      <li>Nach unten wischen und <span class="hk">＋ Zum Home-Bildschirm</span> wählen.</li><li>Oben rechts auf <b>Hinzufügen</b> tippen.</li></ol>
+      <p class="muted hint" style="margin:0">Danach findest du das Feuerwehr-Wappen „FF Oberdorf“ auf deinem Startbildschirm. Bitte die App ab dann immer darüber öffnen.</p>`;}
+  if(isAndroid){const samsung=/SamsungBrowser/.test(UA),ff=/Firefox/.test(UA);
+    const btn=deferredInstall?`<p style="margin:0"><button class="btn primary" type="button" id="homeInstall">Jetzt installieren</button></p><p class="muted hint" style="margin:0">Oder von Hand:</p>`:"";
+    if(samsung)return btn+`<ol><li>Unten rechts auf <span class="hk">≡</span> tippen.</li><li><span class="hk">＋ Seite hinzufügen zu</span> wählen.</li><li><b>Startbildschirm</b> wählen und bestätigen.</li></ol>`;
+    if(ff)return btn+`<ol><li>Oben rechts auf <span class="hk">⋮</span> tippen.</li><li><span class="hk">Installieren</span> bzw. <span class="hk">Zum Startbildschirm hinzufügen</span> wählen.</li><li>Mit <b>Hinzufügen</b> bestätigen.</li></ol>`;
+    return btn+`<ol><li>Oben rechts auf <span class="hk">⋮</span> tippen.</li><li><span class="hk">App installieren</span> oder <span class="hk">Zum Startbildschirm hinzufügen</span> wählen.</li><li>Mit <b>Installieren</b> bzw. <b>Hinzufügen</b> bestätigen.</li></ol>
+      <p class="muted hint" style="margin:0">Danach findest du das Feuerwehr-Wappen „FF Oberdorf“ bei deinen Apps.</p>`;}
+  return btn0()+`<p style="margin:0">Am PC: In Chrome oder Edge oben rechts in der Adresszeile auf das Symbol <span class="hk">⊕ Installieren</span> klicken. Am Handy öffnest du einfach diesen Link: <b>${esc(url)}</b></p>`;}
+function btn0(){return deferredInstall?`<p style="margin:0"><button class="btn primary" type="button" id="homeInstall">Jetzt installieren</button></p>`:"";}
+function showHome(){const d=$("#dHome");if(!d||d.open)return;$("#homeSteps").innerHTML=homeSteps();try{d.showModal();}catch(_){}}
+function maybeShowHome(){if(isStandalone()||!(isIOS||isAndroid))return;
+  let st={};try{st=JSON.parse(localStorage.getItem(HOME_KEY)||"{}");}catch(_){}
+  if(st.done||(st.later&&Date.now()<st.later))return;
+  let tries=0;const t=setInterval(()=>{tries++;if(tries>40){clearInterval(t);return;}
+    if(document.querySelector("dialog[open]")||document.body.classList.contains("gated"))return;clearInterval(t);showHome();},1500);}
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("#homeLater,#homeDone,#homeInstall,#homeCopy,#accHome,[data-g='home']");if(!b)return;
+  const d=$("#dHome");const set=v=>{try{localStorage.setItem(HOME_KEY,JSON.stringify(v));}catch(_){}};
+  if(b.id==="accHome"||b.dataset.g==="home"){showHome();return;}
+  if(b.id==="homeLater"){set({later:Date.now()+3*864e5});d.close();toast("Wir erinnern dich in ein paar Tagen.");return;}
+  if(b.id==="homeDone"){set({done:true});d.close();return;}
+  if(b.id==="homeCopy"){const url=location.origin+location.pathname;try{await navigator.clipboard.writeText(url);toast("Link kopiert – jetzt in Safari einfügen");}catch(_){prompt("Link kopieren:",url);}return;}
+  if(b.id==="homeInstall"&&deferredInstall){deferredInstall.prompt();try{const r=await deferredInstall.userChoice;if(r&&r.outcome==="accepted"){set({done:true});d.close();}}catch(_){}deferredInstall=null;}});
 /* App starten, sobald freigeschaltet */
 function startApp(u,m){started=true;const db=fbDb;
   S.rolle=m.rolle;S.me=m;S.uid=u.uid;S.canEdit=m.rolle==="stab";S.canWrite=true;S.canWriteChecked=true;S.db=db;S.loaded.f=true;S.fotos=[];
@@ -2344,7 +2400,7 @@ function startApp(u,m){started=true;const db=fbDb;
   {const tp=setTimeout(()=>{S.loaded.p=true;renderProfil();},10000);db.doc("profil/"+S.uid).onSnapshot(sn=>{clearTimeout(tp);if(sn.metadata&&sn.metadata.hasPendingWrites)return;S.myProfil=sn.exists?sn.data():null;S.loaded.p=true;renderProfil();renderStatus();},err=>{clearTimeout(tp);console.warn(err);S.loaded.p=true;renderProfil();});}
   if(S.canEdit)sub("ap",db.collection("profil"),l=>S.allProfil=l);else S.loaded.ap=true;
   db.doc("config/main").onSnapshot(s=>{S.unit=(s.exists&&s.data().name)||"";$("#unitName").textContent=S.unit||(S.canEdit?"Ort festlegen":"");},()=>{});
-  applyWrite();route();}
+  applyWrite();route();maybeShowHome();}
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e)));
 })();
 
