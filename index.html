@@ -1108,8 +1108,7 @@ function renderAufgaben(){
   let list=S.aufgaben.filter(a=>S.af==="erledigt"?a.status==="erledigt":a.status!=="erledigt");
   if(S.af==="mir") list=list.filter(a=>a.zustaendig&&a.zustaendig===S.uid);
   list.sort((a,b)=>{ if(S.af==="erledigt") return (b.erledigtAm||"").localeCompare(a.erledigtAm||"");
-    const pa=a.prio==="hoch"?0:1,pb=b.prio==="hoch"?0:1; if(pa!==pb) return pa-pb;
-    return (a.faellig||"9999").localeCompare(b.faellig||"9999");});
+    return (b.createdAt||"").localeCompare(a.createdAt||"");});
   if(!list.length){
     el.innerHTML=S.af==="erledigt"?emptyBox("Noch nichts erledigt","Abgehakte Aufgaben landen hier."):
       S.af==="mir"?emptyBox("Dir ist nichts zugeteilt","Übernimm eine offene Aufgabe mit „Ich übernehme“."):
