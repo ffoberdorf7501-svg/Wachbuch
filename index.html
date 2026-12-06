@@ -1557,7 +1557,7 @@ $("#formFn").addEventListener("submit",async e=>{e.preventDefault();const data={
   try{editFn?await S.db.doc("funktionen/"+editFn).update(data):await S.db.collection("funktionen").add(data);toast("Gespeichert");}catch(err){fail(err);}});
 
 /* ---------- Mein Profil ---------- */
-const LA=["Feuerwehrleistungsabzeichen (FLA)","Technisches Leistungsabzeichen","Branddienstleistungsabzeichen","Atemschutzleistungsabzeichen","Funkleistungsabzeichen","Wasserwehrleistungsabzeichen","Feuerwehrjugend-Leistungsabzeichen"];
+const LA=["Feuerwehrleistungsabzeichen (FLA)","Technisches Leistungsabzeichen","Branddienstleistungsabzeichen","Atemschutzleistungsabzeichen","Funkleistungsabzeichen","Wasserdienstleistungsabzeichen","Feuerwehrjugend-Leistungsabzeichen"];
 const STUFEN=["","Bronze","Silber","Gold"];
 const FSK=["AM","A","B","BE","C1","C1E","C","CE","D","F"];
 const VERF=[["tag","Tagsüber (Mo–Fr) im Ort"],["abend","Abends"],["we","Wochenende"],["nacht","Nachts"]];
@@ -2058,7 +2058,7 @@ const BEW=[
  quelle:[["Bestimmungen FULA Bronze (09/2024)",LFVDL+"14-bewerbe-leistungspruefungen/50-fula-b-s-g?download=437:fula-bronze-bestimmungen"],["Bestimmungen FULA Silber (09/2024)",LFVDL+"14-bewerbe-leistungspruefungen/50-fula-b-s-g?download=438:fula-silber-bestimmungen"],["Bestimmungen FULA Gold (01/2026)",LFVDL+"14-bewerbe-leistungspruefungen/50-fula-b-s-g?download=494:fula-gold-bestimmungen-01-2026"]]},
 {id:"wdla",gruppe:"Aktive",name:"Wasserdienstleistungsabzeichen",kurz:"WDLB",info:"Zillenbewerb (Wasserdienstleistungsbewerb).",
  allg:[{t:"Aktives Feuerwehrmitglied"},PASS,{t:"Höchstalter 65 Jahre"},{t:"Truppmann 1-Ausbildung (TRMA1)",k:"trma1"},{t:"Vorbereitungslehrgang auf Landes- oder Bezirksebene"}],
- stufen:[{s:"Bronze",alle:[{t:"Keine weiteren Voraussetzungen"}]},{s:"Silber",alle:[{t:"WDLA in Bronze des Bgld. LFV",la:["Wasserwehrleistungsabzeichen","Bronze"]}]}],
+ stufen:[{s:"Bronze",alle:[{t:"Keine weiteren Voraussetzungen"}]},{s:"Silber",alle:[{t:"WDLA in Bronze des Bgld. LFV",la:["Wasserdienstleistungsabzeichen","Bronze"]}]}],
  quelle:[["Bestimmungen WDLA Bronze (05/2026)",LFVDL+"14-bewerbe-leistungspruefungen/93-wdlb?download=992:wdlab-bestimmungen-2026"],["Bestimmungen WDLA Silber (05/2026)",LFVDL+"14-bewerbe-leistungspruefungen/93-wdlb?download=1057:wdlas-bestimmungen-2026"]]},
 {id:"wt",gruppe:"Feuerwehrjugend",name:"Wissenstest der Feuerwehrjugend",kurz:"Wissenstest",info:"Sechs Stufen, Anmeldung über SYBOS. Bei späterem Eintritt können mehrere Stufen am selben Termin abgelegt werden.",
  allg:[{t:"Jede Stufe setzt die bestandene vorige Stufe voraus"}],
@@ -2315,11 +2315,13 @@ async function importData(file){const msg=$("#impMsg");const say=t=>{S.impMsg=t;
   catch(err){console.error(err);say(`Abgebrochen nach ${done} Einträgen (${err.code||"Fehler"}). Bitte erneut versuchen.`);}}
 /* Personenbezogene Ergänzungen (Leistungsabzeichen, Kurse) – Zuordnung über den Namen */
 const normName=n=>String(n||"").normalize("NFC").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g," ").split(/\s+/).filter(Boolean).sort().join(" ");
+const LA_ALT={"Wasserwehrleistungsabzeichen":"Wasserdienstleistungsabzeichen"};
+function fixLA(p){if(p&&Array.isArray(p.la))p.la.forEach(x=>{if(x&&LA_ALT[x.name])x.name=LA_ALT[x.name];});return p;}
 const LA_RANG={"":0,"Bronze":1,"Silber":2,"Gold":3};
 async function importPersonen(list,say){const byName={};S.memList.filter(m=>m.rolle==="mitglied"||m.rolle==="stab").forEach(m=>{byName[normName(m.name)]=m.id;});
   const ok=[],fehlt=[];
   for(const p of list){const uid=byName[normName(p.name)];if(!uid){fehlt.push(p.name);continue;}
-    try{if(p.la&&p.la.length){const ref=fbDb.doc("profil/"+uid);const sn=await ref.get();const cur=sn.exists?sn.data():{};
+    try{if(p.la&&p.la.length){const ref=fbDb.doc("profil/"+uid);const sn=await ref.get();const cur=sn.exists?fixLA(sn.data()):{};fixLA(p);
         const la={};(cur.la||[]).forEach(x=>{if(x&&x.name)la[x.name]=x;});
         p.la.forEach(x=>{const o=la[x.name];if(!o||(LA_RANG[x.stufe]||0)>(LA_RANG[o.stufe]||0)||((LA_RANG[x.stufe]||0)===(LA_RANG[o.stufe]||0)&&!o.jahr))la[x.name]={name:x.name,stufe:x.stufe||"",jahr:String(x.jahr||"")};});
         await ref.set({...cur,la:Object.values(la),updatedAt:new Date().toISOString()});}
@@ -2434,8 +2436,8 @@ function startApp(u,m){started=true;const db=fbDb;
   sub("fn",db.collection("funktionen"),l=>S.funktionen=l);
   db.doc("ausbildung/"+S.uid).onSnapshot(sn=>{if(!sn.metadata.hasPendingWrites){S.myAusb=sn.exists?sn.data():null;renderAusbildung();}},err=>console.warn(err));
   if(S.canEdit)sub("aa",db.collection("ausbildung"),l=>S.allAusb=l);else S.loaded.aa=true;
-  {const tp=setTimeout(()=>{S.loaded.p=true;renderProfil();},10000);db.doc("profil/"+S.uid).onSnapshot(sn=>{clearTimeout(tp);if(sn.metadata&&sn.metadata.hasPendingWrites)return;S.myProfil=sn.exists?sn.data():null;S.loaded.p=true;renderProfil();renderStatus();},err=>{clearTimeout(tp);console.warn(err);S.loaded.p=true;renderProfil();});}
-  if(S.canEdit)sub("ap",db.collection("profil"),l=>S.allProfil=l);else S.loaded.ap=true;
+  {const tp=setTimeout(()=>{S.loaded.p=true;renderProfil();},10000);db.doc("profil/"+S.uid).onSnapshot(sn=>{clearTimeout(tp);if(sn.metadata&&sn.metadata.hasPendingWrites)return;S.myProfil=sn.exists?fixLA(sn.data()):null;S.loaded.p=true;renderProfil();renderStatus();},err=>{clearTimeout(tp);console.warn(err);S.loaded.p=true;renderProfil();});}
+  if(S.canEdit)sub("ap",db.collection("profil"),l=>S.allProfil=l.map(fixLA));else S.loaded.ap=true;
   db.doc("config/main").onSnapshot(s=>{S.unit=(s.exists&&s.data().name)||"";$("#unitName").textContent=S.unit||(S.canEdit?"Ort festlegen":"");},()=>{});
   applyWrite();route();maybeShowHome();}
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e)));
