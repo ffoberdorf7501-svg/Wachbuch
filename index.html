@@ -2314,7 +2314,7 @@ async function importData(file){const msg=$("#impMsg");const say=t=>{S.impMsg=t;
     say(`Fertig: ${done} Einträge übernommen.`);toast("Daten übernommen");}
   catch(err){console.error(err);say(`Abgebrochen nach ${done} Einträgen (${err.code||"Fehler"}). Bitte erneut versuchen.`);}}
 /* Personenbezogene Ergänzungen (Leistungsabzeichen, Kurse) – Zuordnung über den Namen */
-const normName=n=>String(n||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g," ").split(/\s+/).filter(Boolean).sort().join(" ");
+const normName=n=>String(n||"").normalize("NFC").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g," ").split(/\s+/).filter(Boolean).sort().join(" ");
 const LA_RANG={"":0,"Bronze":1,"Silber":2,"Gold":3};
 async function importPersonen(list,say){const byName={};S.memList.filter(m=>m.rolle==="mitglied"||m.rolle==="stab").forEach(m=>{byName[normName(m.name)]=m.id;});
   const ok=[],fehlt=[];
