@@ -106,6 +106,9 @@ main .wrap{padding-block:20px 48px;display:flex;flex-direction:column;gap:18px}
 .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:.93rem}
 .mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
 .chip{display:inline-block;font-family:var(--font-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:.8rem;padding:1px 8px;border-radius:4px;background:var(--red-soft);color:var(--red);vertical-align:middle}
+.chip.work{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
+.btn.okb{color:var(--ok);border-color:var(--ok)}
+.btn.workb{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
 .chip.grey{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
 .desc{white-space:pre-wrap;overflow-wrap:anywhere}
 .rsvp{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -1122,10 +1125,11 @@ function renderAufgaben(){
       <input type="checkbox" ${done?"checked":""} ${S.canWrite?"":"disabled"} data-toggle="${esc(a.id)}" aria-label="Erledigt: ${esc(a.titel)}">
       <div class="info">
         <div class="t">${a.prio==="hoch"&&!done?'<span class="prio" title="Dringend"></span>':""}${esc(a.titel)}</div>
-        <div class="meta"><span class="chip grey">${esc(a.bereich||"Sonstiges")}</span>${dueTxt?`<span class="due mono ${dueCls}">${dueTxt}</span>`:""}${wer}${done&&a.erledigtVon?`<span>erledigt von ${esc(name(a.erledigtVon))}${a.erledigtAm?" am "+dmy(new Date(a.erledigtAm)):""}</span>`:""}</div>
+        <div class="meta"><span class="chip grey">${esc(a.bereich||"Sonstiges")}</span>${a.status==="inarbeit"&&!done?`<span class="chip work">In Arbeit</span>`:""}${dueTxt?`<span class="due mono ${dueCls}">${dueTxt}</span>`:""}${wer}${done&&a.erledigtVon?`<span>erledigt von ${esc(name(a.erledigtVon))}${a.erledigtAm?" am "+dmy(new Date(a.erledigtAm)):""}</span>`:""}</div>
         ${a.text?`<div class="desc" style="font-size:.93rem">${esc(a.text)}</div>`:""}
       </div>
       ${S.canWrite?`<div class="actions" style="flex-direction:column;align-items:flex-end">
+        ${!done?`<button class="btn small okb" type="button" data-aerl="${esc(a.id)}">✓ Erledigt</button><button class="btn small${a.status==="inarbeit"?" workb":""}" type="button" data-awork="${esc(a.id)}">${a.status==="inarbeit"?"In Arbeit ✓":"In Arbeit"}</button>`:""}
         ${!done&&S.uid&&a.zustaendig!==S.uid?`<button class="btn small" type="button" data-take="${esc(a.id)}">Ich übernehme</button>`:""}
         <button class="btn small" type="button" data-edita="${esc(a.id)}">Bearbeiten</button>${delBtn("aufgaben",a.id)}</div>`:""}
     </article>`;}).join("");
@@ -1239,6 +1243,9 @@ document.addEventListener("click",async e=>{
   if(b.dataset.editt){openTermin(S.termine.find(x=>x.id===b.dataset.editt));return;}
   if(b.dataset.edita){openAufgabe(S.aufgaben.find(x=>x.id===b.dataset.edita));return;}
   if(b.dataset.take&&S.db){try{await S.db.doc("aufgaben/"+b.dataset.take).update({zustaendig:S.uid});toast("Aufgabe übernommen");}catch(err){fail(err);}return;}
+  if(b.dataset.aerl&&S.db){try{await S.db.doc("aufgaben/"+b.dataset.aerl).update({status:"erledigt",erledigtVon:S.uid,erledigtAm:new Date().toISOString()});toast("Aufgabe erledigt");}catch(err){fail(err);}return;}
+  if(b.dataset.awork&&S.db){const a=S.aufgaben.find(x=>x.id===b.dataset.awork);if(!a)return;const on=a.status!=="inarbeit";
+    try{await S.db.doc("aufgaben/"+a.id).update(on?{status:"inarbeit",zustaendig:a.zustaendig||S.uid}:{status:"offen"});toast(on?"Aufgabe ist in Arbeit":"Aufgabe wieder offen");}catch(err){fail(err);}return;}
   if(b.dataset.toggle&&S.db){const done=b.checked;
     try{await S.db.doc("aufgaben/"+b.dataset.toggle).update(done?{status:"erledigt",erledigtVon:S.uid,erledigtAm:new Date().toISOString()}:{status:"offen",erledigtVon:"",erledigtAm:""});}
     catch(err){b.checked=!done;fail(err);}return;}
