@@ -499,6 +499,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem}
         <h2>Geräte</h2>
         <button class="btn primary write" type="button" id="addMangelG">! Mangel melden</button>
       </div>
+      <div class="ab-card" style="margin-bottom:14px"><input class="search" id="gq" type="search" placeholder="Suchen: Gerät, UN-Nummer, Dokument, Knoten, Tipp …" aria-label="In der ganzen App suchen" style="width:100%"><div id="gres" class="sect"></div></div>
       <div class="sect" id="invBody"></div>
     </section>
 
@@ -1796,10 +1797,7 @@ function renderStart(){const el=$("#startBody");if(!el)return;
   if(TIPPS_AN)h+=`<article class="tipp"><div class="tipp-k">Tipp des Tages${t&&t.kat?` · ${esc(t.kat)}`:""}</div>${!S.loaded.tp?`<p class="muted" style="margin:0">Wird geladen …</p>`:t?`<h3 class="tipp-t">${esc(t.titel)}</h3><p class="tipp-x">${esc(t.text)}</p>`:`<p class="muted" style="margin:0">Noch keine Tipps hinterlegt.</p>`}
     ${S.canEdit?`<div class="actions" style="margin-left:0">${t?`<button class="btn small" type="button" data-tpedit="${esc(t.id)}">Bearbeiten</button>`:""}<button class="btn small" type="button" data-tpedit="">+ Tipp</button><span class="muted" style="font-size:.8rem;align-self:center">${S.tipps.filter(x=>x.aktiv!==false).length} Tipps im Wechsel</span></div>`:""}</article>`;
   {const nn=(S.memList||[]).filter(x=>x.rolle==="neu").length;if(S.canEdit&&nn)h+=`<a class="ab-card" href="#mitglieder" style="border-color:var(--warn);text-decoration:none;color:inherit"><div class="label" style="color:var(--warn)">Neue Anmeldungen</div><div>${nn===1?"1 Person wartet":nn+" Personen warten"} auf Freigabe ›</div></a>`;}
-  h+=`<div class="ab-card"><input class="search" id="gq" type="search" placeholder="Suchen: Gerät, UN-Nummer, Dokument, Knoten, Tipp …" value="${esc(S.gq)}" aria-label="In der ganzen App suchen" style="width:100%"><div id="gres" class="sect">${gSearch(S.gq)}</div></div>`;
-  const aeG=document.activeElement&&document.activeElement.id==="gq";
-  if(aeG){$("#gres").innerHTML=gSearch(S.gq);h="";}
-  else{$("#startTop").innerHTML=h;}h="";
+  $("#startTop").innerHTML=h;h="";
   // Termine
   const now=nowLocal();const nt=S.termine.filter(x=>endKey(x)>=now).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,3);
   h+=`<div class="sh">Nächste Termine <a class="btn small" href="#termine">Alle</a></div>`;
