@@ -49,6 +49,20 @@ service cloud.firestore {
     match /termine/{d}     { allow read, write: if isMember(); }
     match /aufgaben/{d}    { allow read, write: if isMember(); }
     match /maengel/{d}     { allow read, write: if isMember(); }
+    // Chat: alle Freigeschalteten lesen und schreiben. Nur eigene Nachrichten anlegen;
+    // löschen darf der Verfasser oder der Stab. Fotos liegen verkleinert in chatbild.
+    match /chatraum/{raum}/msgs/{m} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000;
+      allow delete: if isMember() && (resource.data.uid == request.auth.uid || isStab());
+    }
+    match /chatbild/{b} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 950000;
+      allow delete: if isMember() && (resource.data.uid == request.auth.uid || isStab());
+    }
     // Nur Stab.
     match /sybos/{d}       { allow read, write: if isStab(); }
     // Persönliche Daten: nur die Person selbst und der Stab.

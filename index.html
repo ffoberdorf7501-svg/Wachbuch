@@ -406,6 +406,30 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem}
 .chk{display:flex;gap:8px;align-items:center;font-weight:500}
 .chk input{width:20px;height:20px;accent-color:var(--red)}
 .search{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface);min-width:0;width:220px;max-width:100%}
+/* Chat */
+#v-chat .bar{flex-wrap:wrap}
+.chat-rooms{display:flex;width:100%;overflow-x:auto}
+.chat-rooms button{flex:1 1 auto;white-space:nowrap;padding:7px 8px;font-size:.92rem}
+.chat-rooms .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
+.chat-list{display:flex;flex-direction:column;gap:6px;padding:4px 0 10px;min-height:40vh}
+.chat-day{align-self:center;font-size:.78rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:1px 10px;margin:8px 0 2px}
+.cmsg{max-width:min(82%,560px);align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px 12px 12px 4px;padding:6px 10px 5px}
+.cmsg.me{align-self:flex-end;background:var(--red-soft);border-color:transparent;border-radius:12px 12px 4px 12px}
+.cmsg .cn{font-size:.8rem;font-weight:600;color:var(--red)}
+.cmsg .ct{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}
+.cmsg .ct a{color:inherit;text-decoration:underline}
+.cmsg .cm{display:flex;gap:10px;justify-content:flex-end;align-items:center;font-size:.72rem;color:var(--muted);margin-top:2px}
+.cmsg .cdel{border:0;background:none;color:var(--muted);font-size:.72rem;padding:0;cursor:pointer;text-decoration:underline}
+.cmsg .cdel.armed{color:var(--red);font-weight:600}
+.cimg{display:block;max-width:100%;width:280px;border-radius:8px;margin:4px 0 2px;background:var(--line);cursor:zoom-in;border:0;padding:0}
+.cimg img{display:block;width:100%;height:100%;object-fit:cover;border-radius:8px}
+.chat-form{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:5}
+.chat-row{display:flex;gap:8px;align-items:flex-end}
+.chat-row textarea{flex:1;resize:none;min-height:42px;max-height:140px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--surface);color:var(--fg)}
+.chat-foto{padding:8px 10px;display:inline-flex;align-items:center}
+.chat-prev{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:.85rem;color:var(--muted)}
+.chat-prev img{height:64px;border-radius:6px}
+.chat-more{align-self:center}
 </style>
 </head>
 <body>
@@ -419,6 +443,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem}
     </div>
     <nav class="tabs" aria-label="Bereiche">
       <a href="#start" data-tab="start">Start</a>
+      <a href="#chat" data-tab="chat">Chat<span class="count mono" id="cChat"></span></a>
       <a href="#termine" data-tab="termine">Termine<span class="count mono" id="cTermine"></span></a>
       <a href="#aufgaben" data-tab="aufgaben">Aufgaben<span class="count mono" id="cAufgaben"></span></a>
       <a href="#fahrzeuge" data-tab="fahrzeuge">Fahrzeuge<span class="count mono" id="cFz"></span></a>
@@ -448,6 +473,20 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem}
       <div class="cell" hidden><div class="label">Angemeldet als</div><div class="val" id="sMe">–</div><div class="sub" id="sMeSub"></div></div>
       </section>
       <div class="sect" id="startBody"></div>
+    </section>
+
+    <section id="v-chat" data-view="chat" hidden>
+      <div class="bar"><h2>Chat</h2><div class="seg chat-rooms" role="group" aria-label="Chatraum" id="chatRooms"></div></div>
+      <div id="chatList" class="chat-list" aria-live="polite"></div>
+      <form id="chatForm" class="chat-form" autocomplete="off">
+        <div id="chatPrev" class="chat-prev" hidden></div>
+        <div class="chat-row">
+          <label class="btn chat-foto" for="chatFile" title="Foto senden" aria-label="Foto senden"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 4.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg></label>
+          <input type="file" id="chatFile" accept="image/*" hidden>
+          <textarea id="chatText" rows="1" maxlength="2000" placeholder="Nachricht …" aria-label="Nachricht"></textarea>
+          <button class="btn primary" type="submit" id="chatSend">Senden</button>
+        </div>
+      </form>
     </section>
 
     <section id="v-termine" data-view="termine" hidden>
@@ -1003,7 +1042,7 @@ function fail(e,what){console.error(e);const c=e&&e.code;
   toast((what||"Speichern")+" hat nicht geklappt. Bitte erneut versuchen.");}
 
 /* ---------- Routing ---------- */
-const VIEWS=["start","termine","aufgaben","fahrzeuge","geraete","ausbildung","einsatz","bewerbe","behelfe","downloads","fotos","profil","impressum","sybos","mitglieder"];
+const VIEWS=["start","chat","termine","aufgaben","fahrzeuge","geraete","ausbildung","einsatz","bewerbe","behelfe","downloads","fotos","profil","impressum","sybos","mitglieder"];
 function route(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:(h.startsWith("fz-")?"fahrzeuge":"start");
   const sel=h.startsWith("fz-")?h.slice(3):null;if(sel!==S.fzSel){S.fzSel=sel;S.fzQ="";}
   if(typeof renderFahrzeuge==="function")renderFahrzeuge();
@@ -1030,7 +1069,7 @@ async function resolveNames(){
 }
 
 /* ---------- Render ---------- */
-function renderAll(names=true){renderStatus();renderStart();renderTermine();renderAufgaben();renderFahrzeuge();renderGeraete();renderBehelfe();renderFotos();if(names) resolveNames();}
+function renderAll(names=true){if(typeof chatBadge==="function")chatBadge();renderStatus();renderStart();renderTermine();renderAufgaben();renderFahrzeuge();renderGeraete();renderBehelfe();renderFotos();if(names) resolveNames();}
 
 function renderStatus(){
   const now=nowLocal();
@@ -1283,6 +1322,7 @@ document.addEventListener("click",async e=>{
     if(armed!==b){if(armed){armed.classList.remove("armed");armed.textContent="Löschen";}armed=b;b.classList.add("armed");b.textContent="Wirklich löschen?";clearTimeout(armT);armT=setTimeout(()=>{if(armed===b){b.classList.remove("armed");b.textContent="Löschen";armed=null;}},3500);return;}
     armed=null;const kind=b.dataset.del,id=b.dataset.id;
     if(kind==="bel"||kind==="pflicht"){fzArrayDelete(kind,id);return;}
+    if(kind==="chat"){chatDel(id);return;}
     try{if(kind==="fahrzeuge"&&S.fzSel===id)location.hash="fahrzeuge";
       if(kind==="knoten"){const k=S.knoten.find(x=>x.id===id);if(k&&k.assetId&&S.assets){try{await S.assets.delete(k.assetId);}catch(_){}}if(S.knSel===id)S.knSel=null;}
       if(kind==="links"){const l=S.links.find(x=>x.id===id);if(l&&l.assetId&&S.assets){try{await S.assets.delete(l.assetId);}catch(_){}}}
@@ -1839,7 +1879,7 @@ function renderImpressum(){const el=$("#impBody");if(!el)return;const i=S.imp||{
     ${S.canEdit?`<div><button class="btn small" type="button" id="impEdit">Angaben bearbeiten</button></div>`:""}</div>
   <div class="ab-card"><div class="label">Grundlegende Richtung</div><p style="margin:0">Interne Informations- und Organisationsplattform für die Mitglieder der Freiwilligen Feuerwehr Oberdorf: Termine, Aufgaben, Fahrzeuge und Geräte, Ausbildung, Arbeitsbehelfe und Fotos.</p></div>
   <div class="ab-card"><div class="label">Hinweis zu den Inhalten</div><p style="margin:0">Tipps, Arbeitsbehelfe, Gefahrgut-Suche und Knotenkunde wurden sorgfältig zusammengestellt, ersetzen aber keine Ausbildung, keine Dienstanweisung und keine Entscheidung der Einsatzleitung. Verbindlich sind die Vorgaben des Landesfeuerwehrverbandes Burgenland und des ÖBFV. Für Inhalte verlinkter fremder Seiten sind deren Betreiber verantwortlich.</p></div>
-  <div class="ab-card"><div class="label">Datenschutz</div><p style="margin:0">Gespeichert werden nur Daten, die für die Organisation der Feuerwehr nötig sind: Name aus dem Benutzerkonto, Zu- und Absagen, Aufgaben, Mängelmeldungen, Fotos und freiwillige Profilangaben (Dienstgrad, Kurse, Leistungsabzeichen, Fristen, Größen, Notfallkontakt). Profil- und Ausbildungsdaten sehen nur das Mitglied selbst und der Stab. Keine Gesundheitsbefunde, keine Sozialversicherungsnummer, keine Wohnadresse.</p>
+  <div class="ab-card"><div class="label">Datenschutz</div><p style="margin:0">Gespeichert werden nur Daten, die für die Organisation der Feuerwehr nötig sind: Name aus dem Benutzerkonto, Zu- und Absagen, Aufgaben, Mängelmeldungen, Chatnachrichten und -fotos und freiwillige Profilangaben (Dienstgrad, Kurse, Leistungsabzeichen, Fristen, Größen, Notfallkontakt). Profil- und Ausbildungsdaten sehen nur das Mitglied selbst und der Stab. Keine Gesundheitsbefunde, keine Sozialversicherungsnummer, keine Wohnadresse.</p>
     <p style="margin:0">Die Daten werden bei Google Firebase (Google Ireland Limited) mit Serverstandort Frankfurt am Main gespeichert; das Programm der App liegt bei GitHub Pages (GitHub Inc.), dort werden keine Mitgliederdaten gespeichert. Die Anmeldung erfolgt mit E-Mail-Adresse und Passwort. Auskunft, Berichtigung und Löschung beim Kommando; Beschwerden an die Österreichische Datenschutzbehörde.</p>
     ${dsgvo?`<p style="margin:0"><a class="btn small" href="${esc(dsgvo.url)}" data-blob="${esc(dsgvo.url)}" data-fname="${esc(dsgvo.dateiname||"Einwilligung.pdf")}" target="_blank" rel="noopener">Einwilligungserklärung (PDF) ↓</a></p>`:""}</div>
   <div class="ab-card"><div class="label">Bildnachweise</div><p style="margin:0">Logo: Freiwillige Feuerwehr Oberdorf. Korpsabzeichen der österreichischen Feuerwehren. Knotenfotos: Wikimedia Commons (gemeinfrei bzw. CC0, Quelle jeweils beim Bild). Dokumente unter „Downloads“: Landesfeuerwehrverband Burgenland.</p></div>`;}
@@ -2218,6 +2258,69 @@ $("#listFotos").addEventListener("click",async e=>{const b=e.target.closest("[da
       console.warn(err);}}
   await fSave(file,b,f);});
 
+/* ---------- Chat ---------- */
+const CHAT_RAEUME=[{id:"allgemein",n:"Allgemein"},{id:"uebung",n:"Übung & Einsatz"},{id:"kameradschaft",n:"Kameradschaft"}];
+const CH={raum:"allgemein",msgs:[],limit:50,unsub:null,last:{},img:{},imgLoad:{},file:null,busy:false,loaded:false,stick:true};
+function chatSeen(){try{return JSON.parse(localStorage.getItem("ff-chat-seen")||"{}");}catch(_){return {};}}
+function chatSetSeen(r,at){try{const o=chatSeen();if(!o[r]||o[r]<at){o[r]=at;localStorage.setItem("ff-chat-seen",JSON.stringify(o));}}catch(_){}}
+function chatUnread(r){const l=CH.last[r];if(!l||l.uid===S.uid)return false;const s=chatSeen()[r];return !s||l.at>s;}
+function chatBadge(){if(!S.uid)return;const n=CHAT_RAEUME.filter(r=>chatUnread(r.id)).length;const c=$("#cChat");if(c)c.textContent=n?"●":"";
+  const box=$("#chatRooms");if(box)box.innerHTML=CHAT_RAEUME.map(r=>`<button type="button" data-croom="${r.id}" aria-pressed="${r.id===CH.raum}">${esc(r.n)}${r.id!==CH.raum&&chatUnread(r.id)?'<span class="dot" aria-label="neue Nachrichten"></span>':""}</button>`).join("");}
+function chatVisible(){return !$("#v-chat").hidden&&document.visibilityState==="visible";}
+function chatMarkSeen(){if(chatVisible()&&CH.msgs.length){chatSetSeen(CH.raum,CH.msgs[CH.msgs.length-1].at);chatBadge();}}
+function chatWatchLast(){if(!S.db)return;CHAT_RAEUME.forEach(r=>S.db.collection("chatraum/"+r.id+"/msgs").orderBy("at","desc").limit(1).onSnapshot(sn=>{CH.last[r.id]=sn.docs.length?sn.docs[0].data():null;chatBadge();},err=>console.warn(err)));}
+function chatOpen(){if(!S.db)return;if(CH.unsub)CH.unsub();CH.loaded=false;CH.stick=true;renderChat();
+  CH.unsub=S.db.collection("chatraum/"+CH.raum+"/msgs").orderBy("at").limitToLast(CH.limit).onSnapshot(sn=>{
+    CH.msgs=sn.docs.map(d=>({id:d.id,...d.data()}));CH.loaded=true;renderChat();chatMarkSeen();},err=>{console.error(err);CH.loaded=true;CH.msgs=[];renderChat();fail(err,"Chat");});}
+function chatLinks(t){return esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);}
+function chatDay(iso){const d=new Date(iso),t=new Date();const k=x=>x.toDateString();const y=new Date(t);y.setDate(t.getDate()-1);
+  if(k(d)===k(t))return "Heute";if(k(d)===k(y))return "Gestern";return d.toLocaleDateString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});}
+function renderChat(){const el=$("#chatList");if(!el)return;chatBadge();
+  if(!CH.loaded){el.innerHTML=`<p class="muted">Nachrichten werden geladen …</p>`;return;}
+  const nearBottom=CH.stick||(innerHeight+scrollY>=document.body.scrollHeight-160);
+  if(!CH.msgs.length){el.innerHTML=`<div class="empty"><span>Noch keine Nachrichten in „${esc((CHAT_RAEUME.find(r=>r.id===CH.raum)||{}).n||"")}“. Schreib die erste!</span></div>`;return;}
+  let h=CH.msgs.length>=CH.limit?`<button class="btn small chat-more" type="button" id="chatMore">Ältere Nachrichten laden</button>`:"";let day="";
+  CH.msgs.forEach(m=>{const dd=chatDay(m.at);if(dd!==day){day=dd;h+=`<div class="chat-day">${esc(dd)}</div>`;}
+    const me=m.uid===S.uid,nm=(S.names&&S.names[m.uid])||m.name||"Unbekannt";
+    const t=new Date(m.at).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
+    const img=m.bild?`<button type="button" class="cimg" data-cimg="${esc(m.bild.id)}" style="aspect-ratio:${+m.bild.w||4}/${+m.bild.h||3}" aria-label="Foto vergrößern">${CH.img[m.bild.id]?`<img src="${CH.img[m.bild.id]}" alt="Foto von ${esc(nm)}">`:""}</button>`:"";
+    h+=`<div class="cmsg${me?" me":""}">${me?"":`<div class="cn">${esc(nm)}</div>`}${img}${m.text?`<div class="ct">${chatLinks(m.text)}</div>`:""}<div class="cm">${me||S.canEdit?`<button type="button" class="cdel" data-del="chat" data-id="${esc(CH.raum+"/"+m.id)}">Löschen</button>`:""}<span>${t}</span></div></div>`;});
+  el.innerHTML=h;
+  CH.msgs.forEach(m=>{if(m.bild&&!CH.img[m.bild.id])chatLoadImg(m.bild.id);});
+  if(nearBottom&&chatVisible())requestAnimationFrame(()=>scrollTo(0,document.body.scrollHeight));CH.stick=false;}
+async function chatLoadImg(id){if(CH.imgLoad[id])return;CH.imgLoad[id]=1;
+  try{const sn=await S.db.doc("chatbild/"+id).get();if(sn.exists){CH.img[id]=sn.data().data;
+    document.querySelectorAll(`[data-cimg="${CSS.escape(id)}"]`).forEach(b=>{b.innerHTML=`<img src="${CH.img[id]}" alt="Foto">`;});}}catch(e){console.warn(e);CH.imgLoad[id]=0;}}
+async function chatDel(key){const [r,id]=key.split("/");const m=CH.msgs.find(x=>x.id===id);
+  try{await S.db.doc("chatraum/"+r+"/msgs/"+id).delete();if(m&&m.bild){try{await S.db.doc("chatbild/"+m.bild.id).delete();}catch(_){}}toast("Nachricht gelöscht");}catch(err){fail(err,"Löschen");}}
+function chatShrink(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const im=new Image();
+  im.onload=()=>{URL.revokeObjectURL(url);let max=1600,q=.8,out,w,h;
+    for(let i=0;i<8;i++){const f=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));w=Math.round(im.naturalWidth*f);h=Math.round(im.naturalHeight*f);
+      const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+      out=c.toDataURL("image/jpeg",q);if(out.length<=700000)break;if(q>.55)q-=.1;else max=Math.round(max*.8);}
+    out.length<=900000?res({data:out,w,h}):rej(new Error("zu groß"));};
+  im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("Bild nicht lesbar"));};im.src=url;});}
+function chatPrev(){const p=$("#chatPrev");if(!CH.file){p.hidden=true;p.innerHTML="";return;}
+  p.hidden=false;p.innerHTML=`<img src="${URL.createObjectURL(CH.file)}" alt=""><span>Foto wird mitgesendet</span><button class="btn small" type="button" id="chatNoFile">Entfernen</button>`;}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-croom],#chatMore,[data-cimg],#chatNoFile");if(!b)return;
+  if(b.dataset.croom){if(b.dataset.croom===CH.raum)return;CH.raum=b.dataset.croom;CH.limit=50;CH.msgs=[];chatOpen();return;}
+  if(b.id==="chatMore"){CH.limit+=50;const y=document.body.scrollHeight-scrollY;chatOpen();CH.stick=false;setTimeout(()=>scrollTo(0,document.body.scrollHeight-y),400);return;}
+  if(b.id==="chatNoFile"){CH.file=null;$("#chatFile").value="";chatPrev();return;}
+  if(b.dataset.cimg){const src=CH.img[b.dataset.cimg];if(!src)return;$("#lbImg").src=src;$("#lbImg").alt="Foto";$("#lbCap").textContent="";$("#dLb").showModal();}});
+$("#chatFile").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];CH.file=f&&f.type.startsWith("image/")?f:null;chatPrev();});
+$("#chatText").addEventListener("input",e=>{const t=e.target;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,140)+"px";});
+$("#chatText").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();$("#chatForm").requestSubmit();}});
+$("#chatForm").addEventListener("submit",async e=>{e.preventDefault();if(!S.db||CH.busy)return;const ta=$("#chatText");const text=ta.value.trim();if(!text&&!CH.file)return;
+  CH.busy=true;const btn=$("#chatSend");btn.disabled=true;btn.textContent=CH.file?"Foto …":"…";
+  try{const msg={uid:S.uid,name:(S.me&&S.me.name)||"",text,at:new Date().toISOString()};const batch=S.db.batch();
+    if(CH.file){const im=await chatShrink(CH.file);const bref=S.db.collection("chatbild").doc();batch.set(bref,{uid:S.uid,raum:CH.raum,data:im.data,at:msg.at});msg.bild={id:bref.id,w:im.w,h:im.h};CH.img[bref.id]=im.data;}
+    batch.set(S.db.collection("chatraum/"+CH.raum+"/msgs").doc(),msg);CH.stick=true;await batch.commit();
+    ta.value="";ta.style.height="";CH.file=null;$("#chatFile").value="";chatPrev();}
+  catch(err){if(err&&/zu groß|nicht lesbar/.test(err.message))toast("Das Foto konnte nicht verarbeitet werden.");else fail(err,"Senden");}
+  finally{CH.busy=false;btn.disabled=false;btn.textContent="Senden";}});
+addEventListener("hashchange",()=>{if(location.hash==="#chat"){if(!CH.unsub)chatOpen();else{CH.stick=true;renderChat();chatMarkSeen();}}});
+document.addEventListener("visibilitychange",chatMarkSeen);
+
 /* ---------- Boot (Firebase) ---------- */
 renderAll(false);
 const FB_CFG={apiKey:"AIzaSyAiEpeSQrg3TkMgUnFmz9CIDjxGFr0DEQ8",authDomain:"wachbuch-1f8bf.firebaseapp.com",projectId:"wachbuch-1f8bf",storageBucket:"wachbuch-1f8bf.firebasestorage.app",messagingSenderId:"165266901369",appId:"1:165266901369:web:cac16cd58273e9904687a8"};
@@ -2444,6 +2547,7 @@ function startApp(u,m){started=true;const db=fbDb;
   {const tp=setTimeout(()=>{S.loaded.p=true;renderProfil();},10000);db.doc("profil/"+S.uid).onSnapshot(sn=>{clearTimeout(tp);if(sn.metadata&&sn.metadata.hasPendingWrites)return;S.myProfil=sn.exists?fixLA(sn.data()):null;S.loaded.p=true;renderProfil();renderStatus();},err=>{clearTimeout(tp);console.warn(err);S.loaded.p=true;renderProfil();});}
   if(S.canEdit)sub("ap",db.collection("profil"),l=>S.allProfil=l.map(fixLA));else S.loaded.ap=true;
   db.doc("config/main").onSnapshot(s=>{S.unit=(s.exists&&s.data().name)||"";$("#unitName").textContent=S.unit||(S.canEdit?"Ort festlegen":"");},()=>{});
+  chatWatchLast();if(location.hash==="#chat")chatOpen();
   applyWrite();route();maybeShowHome();}
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e)));
 })();
