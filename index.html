@@ -430,6 +430,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem}
 .chat-prev{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:.85rem;color:var(--muted)}
 .chat-prev img{height:64px;border-radius:6px}
 .chat-more{align-self:center}
+.cimg-gone{font-size:.8rem;color:var(--muted);font-style:italic;margin:2px 0}
 </style>
 </head>
 <body>
@@ -1879,7 +1880,7 @@ function renderImpressum(){const el=$("#impBody");if(!el)return;const i=S.imp||{
     ${S.canEdit?`<div><button class="btn small" type="button" id="impEdit">Angaben bearbeiten</button></div>`:""}</div>
   <div class="ab-card"><div class="label">Grundlegende Richtung</div><p style="margin:0">Interne Informations- und Organisationsplattform für die Mitglieder der Freiwilligen Feuerwehr Oberdorf: Termine, Aufgaben, Fahrzeuge und Geräte, Ausbildung, Arbeitsbehelfe und Fotos.</p></div>
   <div class="ab-card"><div class="label">Hinweis zu den Inhalten</div><p style="margin:0">Tipps, Arbeitsbehelfe, Gefahrgut-Suche und Knotenkunde wurden sorgfältig zusammengestellt, ersetzen aber keine Ausbildung, keine Dienstanweisung und keine Entscheidung der Einsatzleitung. Verbindlich sind die Vorgaben des Landesfeuerwehrverbandes Burgenland und des ÖBFV. Für Inhalte verlinkter fremder Seiten sind deren Betreiber verantwortlich.</p></div>
-  <div class="ab-card"><div class="label">Datenschutz</div><p style="margin:0">Gespeichert werden nur Daten, die für die Organisation der Feuerwehr nötig sind: Name aus dem Benutzerkonto, Zu- und Absagen, Aufgaben, Mängelmeldungen, Chatnachrichten und -fotos und freiwillige Profilangaben (Dienstgrad, Kurse, Leistungsabzeichen, Fristen, Größen, Notfallkontakt). Profil- und Ausbildungsdaten sehen nur das Mitglied selbst und der Stab. Keine Gesundheitsbefunde, keine Sozialversicherungsnummer, keine Wohnadresse.</p>
+  <div class="ab-card"><div class="label">Datenschutz</div><p style="margin:0">Gespeichert werden nur Daten, die für die Organisation der Feuerwehr nötig sind: Name aus dem Benutzerkonto, Zu- und Absagen, Aufgaben, Mängelmeldungen, Chatnachrichten und -fotos (Fotos werden nach 30 Tagen automatisch gelöscht) und freiwillige Profilangaben (Dienstgrad, Kurse, Leistungsabzeichen, Fristen, Größen, Notfallkontakt). Profil- und Ausbildungsdaten sehen nur das Mitglied selbst und der Stab. Keine Gesundheitsbefunde, keine Sozialversicherungsnummer, keine Wohnadresse.</p>
     <p style="margin:0">Die Daten werden bei Google Firebase (Google Ireland Limited) mit Serverstandort Frankfurt am Main gespeichert; das Programm der App liegt bei GitHub Pages (GitHub Inc.), dort werden keine Mitgliederdaten gespeichert. Die Anmeldung erfolgt mit E-Mail-Adresse und Passwort. Auskunft, Berichtigung und Löschung beim Kommando; Beschwerden an die Österreichische Datenschutzbehörde.</p>
     ${dsgvo?`<p style="margin:0"><a class="btn small" href="${esc(dsgvo.url)}" data-blob="${esc(dsgvo.url)}" data-fname="${esc(dsgvo.dateiname||"Einwilligung.pdf")}" target="_blank" rel="noopener">Einwilligungserklärung (PDF) ↓</a></p>`:""}</div>
   <div class="ab-card"><div class="label">Bildnachweise</div><p style="margin:0">Logo: Freiwillige Feuerwehr Oberdorf. Korpsabzeichen der österreichischen Feuerwehren. Knotenfotos: Wikimedia Commons (gemeinfrei bzw. CC0, Quelle jeweils beim Bild). Dokumente unter „Downloads“: Landesfeuerwehrverband Burgenland.</p></div>`;}
@@ -2260,6 +2261,9 @@ $("#listFotos").addEventListener("click",async e=>{const b=e.target.closest("[da
 
 /* ---------- Chat ---------- */
 const CHAT_RAEUME=[{id:"allgemein",n:"Allgemein"},{id:"uebung",n:"Übung & Einsatz"},{id:"kameradschaft",n:"Kameradschaft"}];
+const CHAT_FOTO_TAGE=30;
+const chatFotoAlt=m=>!!(m&&m.bild&&Date.now()-new Date(m.at).getTime()>CHAT_FOTO_TAGE*864e5);
+const CHAT_FOTO_WEG=`<div class="cimg-gone">Foto nach ${CHAT_FOTO_TAGE} Tagen automatisch gelöscht</div>`;
 const CH={raum:"allgemein",msgs:[],limit:50,unsub:null,last:{},img:{},imgLoad:{},file:null,busy:false,loaded:false,stick:true};
 function chatSeen(){try{return JSON.parse(localStorage.getItem("ff-chat-seen")||"{}");}catch(_){return {};}}
 function chatSetSeen(r,at){try{const o=chatSeen();if(!o[r]||o[r]<at){o[r]=at;localStorage.setItem("ff-chat-seen",JSON.stringify(o));}}catch(_){}}
@@ -2283,14 +2287,22 @@ function renderChat(){const el=$("#chatList");if(!el)return;chatBadge();
   CH.msgs.forEach(m=>{const dd=chatDay(m.at);if(dd!==day){day=dd;h+=`<div class="chat-day">${esc(dd)}</div>`;}
     const me=m.uid===S.uid,nm=(S.names&&S.names[m.uid])||m.name||"Unbekannt";
     const t=new Date(m.at).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
-    const img=m.bild?`<button type="button" class="cimg" data-cimg="${esc(m.bild.id)}" style="aspect-ratio:${+m.bild.w||4}/${+m.bild.h||3}" aria-label="Foto vergrößern">${CH.img[m.bild.id]?`<img src="${CH.img[m.bild.id]}" alt="Foto von ${esc(nm)}">`:""}</button>`:"";
+    const img=chatFotoAlt(m)||(m.bild&&CH.img[m.bild.id]===null)?CHAT_FOTO_WEG:m.bild?`<button type="button" class="cimg" data-cimg="${esc(m.bild.id)}" style="aspect-ratio:${+m.bild.w||4}/${+m.bild.h||3}" aria-label="Foto vergrößern">${CH.img[m.bild.id]?`<img src="${CH.img[m.bild.id]}" alt="Foto von ${esc(nm)}">`:""}</button>`:"";
     h+=`<div class="cmsg${me?" me":""}">${me?"":`<div class="cn">${esc(nm)}</div>`}${img}${m.text?`<div class="ct">${chatLinks(m.text)}</div>`:""}<div class="cm">${me||S.canEdit?`<button type="button" class="cdel" data-del="chat" data-id="${esc(CH.raum+"/"+m.id)}">Löschen</button>`:""}<span>${t}</span></div></div>`;});
   el.innerHTML=h;
-  CH.msgs.forEach(m=>{if(m.bild&&!CH.img[m.bild.id])chatLoadImg(m.bild.id);});
+  CH.msgs.forEach(m=>{if(m.bild&&!chatFotoAlt(m)&&CH.img[m.bild.id]===undefined)chatLoadImg(m.bild.id);});
   if(nearBottom&&chatVisible())requestAnimationFrame(()=>scrollTo(0,document.body.scrollHeight));CH.stick=false;}
 async function chatLoadImg(id){if(CH.imgLoad[id])return;CH.imgLoad[id]=1;
   try{const sn=await S.db.doc("chatbild/"+id).get();if(sn.exists){CH.img[id]=sn.data().data;
-    document.querySelectorAll(`[data-cimg="${CSS.escape(id)}"]`).forEach(b=>{b.innerHTML=`<img src="${CH.img[id]}" alt="Foto">`;});}}catch(e){console.warn(e);CH.imgLoad[id]=0;}}
+    document.querySelectorAll(`[data-cimg="${CSS.escape(id)}"]`).forEach(b=>{b.innerHTML=`<img src="${CH.img[id]}" alt="Foto">`;});}
+    else{CH.img[id]=null;document.querySelectorAll(`[data-cimg="${CSS.escape(id)}"]`).forEach(b=>{b.outerHTML=CHAT_FOTO_WEG;});}}catch(e){console.warn(e);CH.imgLoad[id]=0;}}
+async function chatCleanup(force){if(!S.canEdit||!S.db)return;const heute=new Date().toISOString().slice(0,10);
+  try{if(!force&&localStorage.getItem("ff-chat-clean")===heute)return;}catch(_){}
+  const grenze=new Date(Date.now()-CHAT_FOTO_TAGE*864e5).toISOString();let n=0;
+  try{for(let i=0;i<10;i++){const sn=await S.db.collection("chatbild").where("at","<",grenze).limit(100).get();if(sn.empty)break;
+      const b=S.db.batch();sn.docs.forEach(d=>b.delete(d.ref));await b.commit();n+=sn.size;if(sn.size<100)break;}
+    try{localStorage.setItem("ff-chat-clean",heute);}catch(_){}if(n)console.info("Chatfotos gelöscht:",n);}catch(e){console.warn("Chat-Aufräumen",e);}
+  return n;}
 async function chatDel(key){const [r,id]=key.split("/");const m=CH.msgs.find(x=>x.id===id);
   try{await S.db.doc("chatraum/"+r+"/msgs/"+id).delete();if(m&&m.bild){try{await S.db.doc("chatbild/"+m.bild.id).delete();}catch(_){}}toast("Nachricht gelöscht");}catch(err){fail(err,"Löschen");}}
 function chatShrink(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const im=new Image();
@@ -2547,7 +2559,7 @@ function startApp(u,m){started=true;const db=fbDb;
   {const tp=setTimeout(()=>{S.loaded.p=true;renderProfil();},10000);db.doc("profil/"+S.uid).onSnapshot(sn=>{clearTimeout(tp);if(sn.metadata&&sn.metadata.hasPendingWrites)return;S.myProfil=sn.exists?fixLA(sn.data()):null;S.loaded.p=true;renderProfil();renderStatus();},err=>{clearTimeout(tp);console.warn(err);S.loaded.p=true;renderProfil();});}
   if(S.canEdit)sub("ap",db.collection("profil"),l=>S.allProfil=l.map(fixLA));else S.loaded.ap=true;
   db.doc("config/main").onSnapshot(s=>{S.unit=(s.exists&&s.data().name)||"";$("#unitName").textContent=S.unit||(S.canEdit?"Ort festlegen":"");},()=>{});
-  chatWatchLast();if(location.hash==="#chat")chatOpen();
+  chatWatchLast();if(location.hash==="#chat")chatOpen();setTimeout(chatCleanup,4000);
   applyWrite();route();maybeShowHome();}
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e)));
 })();
